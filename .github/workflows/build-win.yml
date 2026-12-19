@@ -1,0 +1,41 @@
+name: Build Windows (Tauri)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Распаковка проекта
+        shell: pwsh
+        run: Expand-Archive -Path viewer3d-tauri.zip -DestinationPath proj
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: proj/src-tauri
+      - name: Зависимости и иконки
+        working-directory: proj
+        run: |
+          npm install
+          npx tauri icon app-icon.png
+      - name: Сборка
+        working-directory: proj
+        run: npx tauri build
+      - name: Одиночный exe без установки
+        shell: pwsh
+        run: Copy-Item proj/src-tauri/target/release/viewer3d.exe viewer3d-portable.exe
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: win-${{ github.run_number }}
+          name: Windows ${{ github.run_number }}
+          files: |
+            proj/src-tauri/target/release/bundle/nsis/*setup.exe
+            viewer3d-portable.exe
+            
